@@ -51,9 +51,23 @@ jobs:
           comment_tag_name: "BLOG"
           feed_list: "https://medium.com/feed/@mithilmaske"
           max_post_count: 4
-          date_format: "mmmm d, yyyy"
-          # Put the list on its own lines. Without this the first post lands on
-          # the <!-- BLOG:START --> line and GitHub renders it as raw text.
-          tag_post_pre_newline: true
-          template: '- **[$title]($url)**<br/><sub>$date</sub>$newline'
+          date_format: "UTC:mmmm d, yyyy"
+          tag_post_pre_newline: false
+          # Medium puts its cover in the article HTML. Only insert the image,
+          # and escape the feed fields before adding them to the table.
+          disable_html_encoding: true
+          item_exec: |
+            const article = item['content:encoded'] || post.description;
+            const cover = article.match(/<img\b[^>]*?\ssrc\s*=\s*["']https:\/\/(?:cdn-images-\d+|miro)\.medium\.com\/[^"'\s<>]*\/(\d+\*[\w.-]+)(?:\?[^"'\s<>]*)?["']/i);
+
+            const entities = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', '$': '&#36;' };
+            const escape = value => value.replace(/[&<>"$]/g, character => entities[character]);
+            post.title = escape(post.title);
+            post.url = escape(post.url);
+
+            const thumbnail = cover ? 'https://miro.medium.com/v2/resize:fill:320:180/' + cover[1] : '';
+            post.description = thumbnail
+              ? '<a href="' + post.url + '"><img src="' + thumbnail + '" width="160" alt="' + post.title + '" /></a>'
+              : '';
+          template: '<tr><td width="24%">$description</td><td><a href="$url"><b>$title</b></a><br/><sub>$date</sub></td></tr>$newline'
           readme_path: "./README.md"
